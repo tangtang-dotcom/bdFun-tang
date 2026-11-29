@@ -49,6 +49,7 @@ internal fun ForwardedFeedBlock(
             Spacer(Modifier.height(6.dp))
             FeedImageGrid(
                 images = item.images,
+                imageAspectRatios = item.imageAspectRatios,
                 onOpen = { url, rect, radius, origins ->
                     photo.open(
                         images = item.images,
@@ -56,8 +57,9 @@ internal fun ForwardedFeedBlock(
                         origin = rect,
                         originRadiusPx = radius,
                         origins = origins,
-                        footer = { dismiss ->
-                            FeedViewerFooter(item, item.liked, dismiss, {}, onOpen, onOpen)
+                        imageAspectRatios = item.imageAspectRatios,
+                        footer = { expanded, animationsEnabled, toggle ->
+                            FeedViewerFooter(item, item.liked, expanded, toggle, {}, onOpen, onOpen, animationsEnabled)
                         },
                     )
                 },

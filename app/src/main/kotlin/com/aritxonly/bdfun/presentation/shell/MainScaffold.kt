@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.aritxonly.bdfun.ui.ScrollTopButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,8 +36,6 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
     val backdrop = shell.backdrops.main
     val wideNavigation = shell.backdrops.wideNavigation
     val floatingBottomSpacing = if (isWideFoldTopBar()) 0.dp else 4.dp
-    val pageFloat = (tabPagerState.currentPage + tabPagerState.currentPageOffsetFraction)
-        .coerceAtLeast(0f)
     // COUI 底栏的玻璃采样源：整页内容。
     val couiBackdrop = if (TeakUiStyle.isCoui) rememberCouiBackdrop() else null
     Box(
@@ -44,10 +43,7 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
             .fillMaxSize()
             .background(background),
     ) {
-        val underlay = Modifier.teakSearchUnderlay(
-            shell.bottom.bottomSearchProgress.value, shell.bottom.bottomUnderlayAlpha.value,
-            shell.bottom.bottomBlurProgress.value,
-        )
+        val underlay = Modifier.mainSearchUnderlay(shell)
         Box(Modifier.fillMaxSize()) {
             // 录制正文已经上移和模糊后的画面，顶栏和屏幕正文使用同一份变换。
             Box(
@@ -99,9 +95,7 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
         MainStatusBarScrollToTop(shell)
         // 两个顶栏都挂在采集层之外：底栏搜索的一镜到底会把内容整体上移并模糊，
         // 顶栏只跟着缩放和淡出，不应该再跟着上下位移一次，否则会双重运动。
-        MainHomeChrome(settings, shell, pageFloat)
-        MainMineChrome(shell, pageFloat)
-        MainFeedChrome(shell, pageFloat)
+        MainPagerChrome(settings, shell)
 
         if (couiBackdrop != null) {
             // COUI 底栏按 Src patch 直接合成到窗口，自身不能套 graphicsLayer，且必须与采样源同级。
@@ -117,6 +111,27 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
         }
         MainBottomSearchLayer(settings, shell)
     }
+}
+
+@Composable
+private fun Modifier.mainSearchUnderlay(shell: MainShellState): Modifier = teakSearchUnderlay(
+    progress = { shell.bottom.bottomSearchProgress.value },
+    alpha = { shell.bottom.bottomUnderlayAlpha.value },
+    blurProgress = { shell.bottom.bottomBlurProgress.value },
+)
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MainPagerChrome(
+    settings: SettingsBindings,
+    shell: MainShellState,
+) {
+    val pager = shell.navigation.pager
+    val pageFloat = remember(pager) {
+        { (pager.currentPage + pager.currentPageOffsetFraction).coerceAtLeast(0f) }
+    }
+    MainHomeChrome(settings, shell, pageFloat)
+    MainMineChrome(shell, pageFloat)
+    MainFeedChrome(shell, pageFloat)
 }
 
 /**

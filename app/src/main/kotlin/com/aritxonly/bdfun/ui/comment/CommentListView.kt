@@ -60,6 +60,7 @@ internal data class CommentListViewLayout(
      * 列表被多推下一个状态栏高度，排序行和 Tab 栏间距就会"突然变大"。
      */
     val absoluteTopInset: Boolean = false,
+    val showCommentCount: Boolean = true,
 )
 internal class CommentListViewActions(
     val onSort: () -> Unit, val onLike: (CommentItem) -> Unit, val onDislike: (CommentItem) -> Unit,
@@ -68,6 +69,11 @@ internal class CommentListViewActions(
     val onOpenReplies: (CommentItem, Long) -> Unit,
     /** 点评论里的时间点：秒数；null 表示无播放器（例如动态详情）。 */
     val onSeek: ((Int) -> Unit)? = null,
+    /** 折叠回复总开关：默认展开；行级状态由页面状态容器按 rpid 覆盖。 */
+    val repliesCollapsed: () -> Boolean = { false },
+    val onToggleAllReplies: () -> Unit = {},
+    val isRepliesCollapsed: (Long) -> Boolean = { false },
+    val onToggleReplies: (Long) -> Unit = {},
 )
 
 @Composable
@@ -87,6 +93,7 @@ internal fun CommentListView(
     val showLoading = layout.showLoading
     val header = layout.header
     val immersive = layout.immersiveStatusBar
+    val horizontalPadding = commentListHorizontalPadding(layout.flatList)
     val statusInset = if (immersive) {
         androidx.compose.foundation.layout.WindowInsets.statusBars
             .asPaddingValues().calculateTopPadding()
@@ -117,23 +124,23 @@ internal fun CommentListView(
                 modifier = Modifier,
                 overscrollEffect = overscroll,
                 contentPadding = PaddingValues(
-                    start = if (layout.flatList) {
-                        if (com.aritxonly.teak.common.theme.TeakUiStyle.isClassic) 10.dp else 4.dp
-                    } else if (com.aritxonly.teak.common.theme.TeakUiStyle.isClassic) 2.dp else 12.dp,
-                    end = if (layout.flatList) {
-                        if (com.aritxonly.teak.common.theme.TeakUiStyle.isClassic) 10.dp else 4.dp
-                    } else if (com.aritxonly.teak.common.theme.TeakUiStyle.isClassic) 2.dp else 12.dp,
+                    start = horizontalPadding,
+                    end = horizontalPadding,
                     top = statusInset + 4.dp + topInset,
                     bottom = bottomPadding,
                 ),
             ) {
                 header?.invoke(this)
                 item(key = "comment-count") {
-                    Box(Modifier.padding(horizontal = if (layout.flatList) {
-                        if (com.aritxonly.teak.common.theme.TeakUiStyle.isClassic) 2.dp else 8.dp
-                    } else 0.dp)) {
-                        CommentSortRow(total, sortHot, actions.onSort, layout.compactHeaderSpacing)
-                    }
+                    CommentSortRow(
+                        total = total.takeIf { layout.showCommentCount },
+                        sortHot = sortHot,
+                        onSort = actions.onSort,
+                        flatList = layout.flatList,
+                        compactSpacing = layout.compactHeaderSpacing,
+                        repliesCollapsed = actions.repliesCollapsed(),
+                        onToggleReplies = actions.onToggleAllReplies,
+                    )
                 }
 
                 // 视频详情平铺评论，其余入口保留原分组样式。

@@ -11,12 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ private fun Modifier.feedCardGestures(
     val bounds = remember { CardBoundsHolder() }
     val press = remember { CardPressPoint() }
     return this
-        .onGloballyPositioned { bounds.attach(it) }
+        .onPlaced { bounds.attach(it) }
         .pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
@@ -116,8 +117,9 @@ private fun FeedCardMedia(
 ) {
     val context = LocalContext.current
     if (item.images.isNotEmpty()) {
+        val viewerItem = rememberUpdatedState(item)
         Spacer(Modifier.height(8.dp))
-        FeedImageGrid(images = item.images, onOpen = { url, rect, radius, origins ->
+        FeedImageGrid(images = item.images, imageAspectRatios = item.imageAspectRatios, onOpen = { url, rect, radius, origins ->
             // 查看器由页面级宿主统一持有：这样关闭动画能作用在整页上（背后页面缩小），
             // 卡片只负责把缩略图矩形和圆角交出去。
             photo.open(
@@ -126,11 +128,14 @@ private fun FeedCardMedia(
                 origin = rect,
                 originRadiusPx = radius,
                 origins = origins,
-                footer = { dismiss ->
+                imageAspectRatios = item.imageAspectRatios,
+                footer = { expanded, animationsEnabled, toggle ->
                     FeedViewerFooter(
-                        item = item,
-                        liked = presentation.liked,
-                        dismissAnimated = dismiss,
+                        item = viewerItem.value,
+                        liked = viewerItem.value.liked,
+                        expanded = expanded,
+                        onToggle = toggle,
+                        animationsEnabled = animationsEnabled,
                         onLike = actions.onLike,
                         onComment = actions.onComment,
                         onRepost = actions.onRepost,
