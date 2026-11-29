@@ -18,6 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aritxonly.teak.common.settings.TeakSettingsCard
 import com.aritxonly.teak.common.settings.TeakSettingsPage
+import com.aritxonly.teak.common.motion.TeakParticleBurstLayer
+import com.aritxonly.teak.common.motion.TeakParticleRemovalSync
+import com.aritxonly.teak.common.motion.rememberTeakParticleBurstState
+import com.aritxonly.teak.common.motion.teakParticleAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 import com.aritxonly.bdfun.core.application.DownloadQueueStateHolder
@@ -33,33 +37,18 @@ internal fun CacheScreen(queue: DownloadQueueStateHolder, onOpen: (com.aritxonly
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     if (entries.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // 标题照常渲染，但空提示覆盖整屏居中，不受大标题占位影响。
-            TeakSettingsPage(title = "离线缓存", subtitle = null) {}
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "还没有缓存的视频",
-                    color = colors.onBackground,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Normal,
-                )
-                Text(
-                    text = "在播放器「更多」中选择「缓存」即可下载",
-                    modifier = Modifier.padding(top = 6.dp),
-                    color = colors.onBackgroundVariant,
-                    fontSize = 12.sp,
-                )
-            }
-        }
+        CacheEmptyState()
         return
     }
 
+    val particle = com.aritxonly.teak.common.motion.rememberTeakParticleBurstState()
+    // 只对「删掉了一项」炸：首次加载/整批刷新时只重置基线。
+    com.aritxonly.teak.common.motion.TeakParticleRemovalSync(
+        state = particle,
+        generation = null,
+        keys = entries.map { it.id },
+    )
+    Box(modifier = Modifier.fillMaxSize()) {
     TeakSettingsPage(
         title = "离线缓存",
         subtitle = "共 ${entries.size} 个 · ${formatCacheSize(entries.sumOf { it.totalBytes })}",
@@ -73,7 +62,8 @@ internal fun CacheScreen(queue: DownloadQueueStateHolder, onOpen: (com.aritxonly
                 queue.video(entry)
             }
             TeakSettingsCard(
-                modifier = Modifier.padding(bottom = 10.dp).then(oneTake.modifier),
+                modifier = Modifier.padding(bottom = 10.dp).then(oneTake.modifier)
+                    .teakParticleAnchor(particle, entry.id, colors.surfaceContainerHigh),
             ) {
                 CacheRow(
                     entry = entry,
@@ -86,12 +76,43 @@ internal fun CacheScreen(queue: DownloadQueueStateHolder, onOpen: (com.aritxonly
                         ) { onOpen(playable) }
                     },
                     onDelete = {
+                        // 先声明是手动删除，列表随后自动扣掉这一项时才炸粒子。
+                        particle.expectRemoval(listOf(entry.id))
                         // 删除会在后台递归删文件；界面这边先给提示，列表随后自动更新。
                         scope.launch { queue.delete(entry.id) }
                         context.showToast("已删除缓存")
                     },
                 )
             }
+        }
+    }
+    com.aritxonly.teak.common.motion.TeakParticleBurstLayer(particle)
+    }
+}
+
+@Composable
+private fun CacheEmptyState() {
+    val colors = MiuixTheme.colorScheme
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 标题照常渲染，但空提示覆盖整屏居中，不受大标题占位影响。
+        TeakSettingsPage(title = "离线缓存", subtitle = null) {}
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "还没有缓存的视频",
+                color = colors.onBackground,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+            )
+            Text(
+                text = "在播放器「更多」中选择「缓存」即可下载",
+                modifier = Modifier.padding(top = 6.dp),
+                color = colors.onBackgroundVariant,
+                fontSize = 12.sp,
+            )
         }
     }
 }

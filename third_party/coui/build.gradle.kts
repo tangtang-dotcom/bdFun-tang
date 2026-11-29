@@ -8,7 +8,12 @@ plugins {
 
 android {
     namespace = "com.itos.coui"
-    compileSdk = 37
+    // Compose 1.13 / Miuix 0.9.5 的 AAR 要求至少编译到 API 37.1；跟随主工程对齐 37.2。
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     buildToolsVersion = "37.0.0"
 
     defaultConfig {

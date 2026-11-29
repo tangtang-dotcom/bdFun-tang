@@ -15,8 +15,8 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
         @JvmStatic @Parameterized.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> {
             val cases = listOf(
-            SettingCase("feedRefreshRate", 60, 120, { it.feedRefreshRate }, { s, v -> s.feedRefreshRate = v }),
-            SettingCase("feedRefreshRate", 60, 0, { it.feedRefreshRate }, { s, v -> s.feedRefreshRate = v }),
+            SettingCase("feedRefreshRate", 120, 60, { it.feedRefreshRate }, { s, v -> s.feedRefreshRate = v }),
+            SettingCase("feedRefreshRate", 120, 0, { it.feedRefreshRate }, { s, v -> s.feedRefreshRate = v }),
             SettingCase("dynamicColor", false, true, { it.dynamicColor }, { s, v -> s.dynamicColor = v }),
             SettingCase("previewNoticeAcked", false, true, { it.previewNoticeAcked }, { s, v -> s.previewNoticeAcked = v }),
             SettingCase("refractionEnabled", true, false, { it.refractionEnabled }, { s, v -> s.refractionEnabled = v }),
@@ -106,6 +106,7 @@ class SettingsRoundTripTest(private val case: SettingCase<*>) {
             SettingCase("boostDefaultSpeed", 3f, 4f, { it.boostDefaultSpeed }, { s, v -> s.boostDefaultSpeed = v }),
             SettingCase("showFullscreenTime", true, false, { it.showFullscreenTime }, { s, v -> s.showFullscreenTime = v }),
             SettingCase("showFullscreenActions", true, false, { it.showFullscreenActions }, { s, v -> s.showFullscreenActions = v }),
+            SettingCase("showCommentCount", true, false, { it.showCommentCount }, { s, v -> s.showCommentCount = v }),
             SettingCase("progressBarMode", 0, 1, { it.progressBarMode }, { s, v -> s.progressBarMode = v }),
             SettingCase("sponsorSkipMode", 1, 2, { it.sponsorSkipMode }, { s, v -> s.sponsorSkipMode = v }),
             SettingCase("hotDanmakuEnabled", true, false, { it.hotDanmakuEnabled }, { s, v -> s.hotDanmakuEnabled = v }),

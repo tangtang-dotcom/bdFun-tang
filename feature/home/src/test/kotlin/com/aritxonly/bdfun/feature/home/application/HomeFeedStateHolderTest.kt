@@ -95,6 +95,8 @@ class HomeFeedStateHolderTest {
         val state = HomeFeedStateHolder(feed, videoRepository)
         state.ensureLoaded()
         state.dismissRecommendation(item("a"), creator = true)
+        // 撤销窗口结束后才把本地过滤规则落盘；后续分页仍按旧行为拦截。
+        state.commitDismissed()
         feed.load = { page -> Outcome.Success(listOf(item(if (page == 2) "blocked" else "visible", if (page == 2) 1 else 2))) }
         state.loadMore()
         assertFalse(state.state.value.endReached)
@@ -107,9 +109,42 @@ class HomeFeedStateHolderTest {
         val state = HomeFeedStateHolder(feed, videoRepository)
         state.ensureLoaded()
         state.dismissRecommendation(item("a"), category = "游戏")
+        state.commitDismissed()
         feed.load = { Outcome.Success(listOf(item("unknown", 2, ""))) }
         state.loadMore()
         assertEquals("unknown", state.state.value.videos.single().bvid)
+    }
+
+    @Test fun categoryResolutionRequestsOnlyMissingCategoriesAndPreservesOrder() = runBlocking {
+        val requested = mutableListOf<String>()
+        val repository = object : VideoRepository by videoRepository {
+            override suspend fun videoDetail(bvid: String): Outcome<VideoDetail> {
+                requested += bvid
+                val category = if (bvid == "hidden") "游戏" else "音乐"
+                return Outcome.Success(VideoDetail(
+                    bvid = bvid, aid = 1, title = "", cover = "", desc = "",
+                    owner = VideoDetailOwner("", "", 1, ""),
+                    counts = VideoDetailCounts(0, 0, 0, 0, 0, 0, 0),
+                    info = VideoDetailInfo(0, 0, 0, category, emptyList()),
+                ))
+            }
+        }
+        val seed = item("seed", category = "")
+        val feed = Feed().apply { load = { Outcome.Success(listOf(seed)) } }
+        val state = HomeFeedStateHolder(feed, repository)
+        state.ensureLoaded()
+        assertTrue(requested.isEmpty())
+        state.dismissRecommendation(seed, category = "游戏")
+        state.commitDismissed()
+        feed.load = {
+            Outcome.Success(listOf(item("known", category = "音乐"), item("hidden", category = ""),
+                item("resolved", category = ""), item("last", category = "生活")))
+        }
+        state.loadMore()
+        assertEquals(setOf("hidden", "resolved"), requested.toSet())
+        assertEquals(2, requested.size)
+        assertEquals(listOf("known", "resolved", "last"), state.state.value.videos.map { it.bvid })
+        assertEquals("音乐", state.state.value.videos[1].categoryName)
     }
     @Test fun refreshDiscardsLatePaginationWithoutLosingCurrentItems() = runBlocking {
         val pending = CompletableDeferred<Outcome<List<VideoItem>>>()

@@ -156,6 +156,8 @@ internal class VideoPagePresentationState(
                 orientationLocked = value,
             ),
         ) }
+    /** 当前播放器注册的 seek；评论时间点等页面级控件只读这个端口。 */
+    override var seekAction: ((Long) -> Unit)? by mutableStateOf(null)
     var replyName: String?
         get() = snapshot.replyName
         set(value) = update { it.copy(
@@ -189,10 +191,10 @@ internal class VideoPagePresentationState(
     override var danmakuOwnerMid by mutableLongStateOf(0L)
     override var styledDanmakuSender: StyledDanmakuSender? = null
     override var danmakuModeration: com.aritxonly.bdfun.feature.video.application.DanmakuModerationStateHolder? by mutableStateOf(null)
-    override var danmakuReporter: (suspend (Long, com.aritxonly.bdfun.core.domain.DanmakuReportReason, String) -> Boolean)? = null
+    override var danmakuReporter: (suspend (Long, com.aritxonly.bdfun.core.domain.DanmakuReportReason, String) -> com.aritxonly.bdfun.core.common.Outcome<Unit>)? = null
     override var danmakuVoteLoader: (suspend (List<Long>) -> Unit)? = null
     override var danmakuVotes: kotlinx.coroutines.flow.StateFlow<Map<Pair<Long, Long>, com.aritxonly.bdfun.core.domain.DanmakuVote>>? by mutableStateOf(null)
-    override var danmakuLiker: (suspend (Long) -> Boolean)? = null
+    override var danmakuLiker: (suspend (Long) -> com.aritxonly.bdfun.core.common.Outcome<Boolean>)? = null
     override var danmakuSender: (suspend (String, Int, Int, Int) -> Boolean)? = null
     var playerCollapseScroll: ((Float) -> Float)? = null
     val playerUi get() = this

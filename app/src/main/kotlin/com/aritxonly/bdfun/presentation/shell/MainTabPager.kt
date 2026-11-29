@@ -35,6 +35,8 @@ import com.aritxonly.bdfun.ui.homeTopBarHeight
 @androidx.compose.runtime.Stable
 internal data class DynamicTabPagerBindings(
     val tab: String = "all",
+    /** 顶部分段点击计数：点当前项也要能退出 UP 模式。 */
+    val clickTick: Int = 0,
     val onTabChange: (String) -> Unit = {},
     val onPositionChange: (Float) -> Unit = {},
 )
@@ -51,6 +53,8 @@ internal fun MainTabPager(
     onHomeSectionChange: (Int) -> Unit = {},
     onHomeSectionPositionChange: (Float) -> Unit = {},
     dynamic: DynamicTabPagerBindings = DynamicTabPagerBindings(),
+    /** UP 页一镜到底进度：主壳顶部动态分段和页面内容共用同一条时间线。 */
+    onDynamicUpProgress: (Float) -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val topBarHeight = homeTopBarHeight(settings.interfaceStyle)
@@ -87,8 +91,10 @@ internal fun MainTabPager(
                     onOpenFeed = { navigateToFeed(context, it) },
                     refreshTick = dynamicRefreshTick,
                     initialTab = dynamic.tab,
+                    tabClickTick = dynamic.clickTick,
                     onTabChange = dynamic.onTabChange,
                     onTabPositionChange = dynamic.onPositionChange,
+                    onUpProgress = onDynamicUpProgress,
                 )
 
                 else -> MainMineTab(session, settings, mineList)

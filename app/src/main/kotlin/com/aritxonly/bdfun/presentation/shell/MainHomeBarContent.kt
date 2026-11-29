@@ -56,7 +56,12 @@ internal fun MainHomeBarContent(settings: SettingsBindings, shell: MainShellStat
             if (word.isNotEmpty()) submitWord(word)
         },
             onCancelSearch = {
-            if (input.submitted != null) input.changeSubmitted(null) else input.close()
+            // 返回顺序：结果页 → 保留关键词的联想页 → 清空关键词的热搜首页 → 退出搜索。
+            when {
+                input.submitted != null -> input.changeSubmitted(null)
+                input.query.isNotEmpty() -> input.changeQuery("")
+                else -> input.close()
+            }
         },
             onClearQuery = { input.changeQuery("") },
             onSearch = {
@@ -106,7 +111,14 @@ private fun homeBarTabs(
         settings.interfaceStyle == 3 -> HomeTopBarTabs(
         options = channels.map { it.title }, selected = channelIndex, position = position, onSelect = onSelect,
     )
-    settings.interfaceStyle == 0 || settings.interfaceStyle == 1 -> HomeTopBarTabs(
+    // 哔哩哔哩（官方）布局：顶部分段不再直接绑 pager 连续位置，
+    // 交给控件用和底栏同款的弹簧追选中项，切换时才有弹性。
+    settings.interfaceStyle == 0 -> HomeTopBarTabs(
+        options = channels.map { it.title }, selected = channelIndex,
+        belowSearch = true, onSelect = onSelect,
+    )
+    // 经典布局保持原来的连续位置跟随（下划线指示器）。
+    settings.interfaceStyle == 1 -> HomeTopBarTabs(
         options = channels.map { it.title }, selected = channelIndex, position = position,
         belowSearch = true, onSelect = onSelect,
     )

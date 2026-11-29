@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
@@ -14,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-class MainActivity : ComponentActivity() {
+class MainActivity : BdFunActivity() {
     private lateinit var settings: SettingsStore
 
     private lateinit var incomingLinks: com.aritxonly.bdfun.core.application.IncomingVideoLinkStateHolder
@@ -55,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 ),
             )
         }
-        // 默认保留玻璃录制的 60Hz 预算；0 表示由系统自行选择。
+        // 默认请求 120Hz；0 表示由系统自行选择，60 仍可在外观设置里手动选。
         lifecycleScope.launch {
             settings.state.map { settings.repository.appearance.feedRefreshRate }
                 .distinctUntilChanged().collect { rate ->
@@ -96,6 +95,25 @@ class MainActivity : ComponentActivity() {
             }
             }
         }
+        installScrollToTopDispatcher()
+    }
+
+    /**
+     * 垫一个透明全屏 ViewGroup 承接 MIUI 的系统回顶：状态栏点击本身进不了应用，
+     * 但 MIUI 会在窗口里找满足条件的可滚动 ViewGroup 调 scroll 方法。
+     */
+    private fun installScrollToTopDispatcher() {
+        val content = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        if (content.findViewWithTag<android.view.View>("scroll-top-dispatcher") != null) return
+        val dispatcher = ScrollToTopDispatcherGroup(this).apply { tag = "scroll-top-dispatcher" }
+        content.addView(
+            dispatcher,
+            0,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
     }
 
     override fun onNewIntent(intent: Intent) {

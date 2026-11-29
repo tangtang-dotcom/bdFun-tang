@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 data class VideoMetadataContent(
     val detail: VideoDetail?, val video: VideoItem, val metaReady: Boolean,
     val upFollowers: Long, val upVideos: Long, val onlineCount: Long, val onlineText: String,
+    val tags: List<com.aritxonly.bdfun.core.model.video.VideoTag> = emptyList(),
 )
 class VideoMetadataActions(
     val toggleFollow: () -> Unit, val toggleLike: () -> Unit, val toggleDislike: () -> Unit,
@@ -71,7 +72,7 @@ fun VideoMetadataSection(
             Modifier.fillMaxWidth().height(areaHeight),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
-            com.aritxonly.teak.common.chrome.TeakLoadingIndicator()
+            com.aritxonly.teak.common.chrome.TeakLoadingIndicator(label = "正在加载…")
         }
         return
     }
@@ -86,11 +87,10 @@ fun VideoMetadataSection(
             if (description.expanded) 1f else 0f,
             durationMs = 420f,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         VideoMetadataIdentifier(content, description, descText, descProgress, slots)
-        VideoMetadataDescription(descText, description, slots)
-        VideoMetadataCategory(content)
-        Spacer(Modifier.height(14.dp))
+        VideoMetadataDescription(descText, description, slots, content.tags)
+        Spacer(Modifier.height(8.dp))
         VideoMetadataInteractions(interaction, actions, appearance, slots)
     }
 }

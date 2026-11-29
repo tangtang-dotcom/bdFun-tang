@@ -30,7 +30,6 @@ internal fun MainScaffold(settings: SettingsBindings, shell: MainShellState, dar
 @Composable
 private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellState, dark: Boolean, background: Color, modifier: Modifier) {
     val ui = shell.ui
-    val session = shell.feeds.session
     val homeFeed = shell.feeds.home
     val tabPagerState = shell.navigation.pager
     val backdrop = shell.backdrops.main
@@ -45,24 +44,26 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
             .fillMaxSize()
             .background(background),
     ) {
-        Box(Modifier.fillMaxSize().background(background).teakSearchUnderlay(
-                shell.bottom.bottomSearchProgress.value, shell.bottom.bottomUnderlayAlpha.value,
-                shell.bottom.bottomBlurProgress.value,
-        )) {
-            // 底栏玻璃的采样源：这一层就是整个页面内容。
+        val underlay = Modifier.teakSearchUnderlay(
+            shell.bottom.bottomSearchProgress.value, shell.bottom.bottomUnderlayAlpha.value,
+            shell.bottom.bottomBlurProgress.value,
+        )
+        Box(Modifier.fillMaxSize()) {
+            // 录制正文已经上移和模糊后的画面，顶栏和屏幕正文使用同一份变换。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
                     .then(if (couiBackdrop != null) Modifier.couiBackdrop(couiBackdrop) else Modifier)
                     // COUI 要求采样源自身有真实不透明底色，这一层放在 couiBackdrop 之后 = 在录制层内部绘制。
-                    .background(background),
+                    .background(background)
+                    .then(underlay),
             ) {
                 // 三个 tab：横向相连的 pager（可拖拽，切换是同一套非线性动画）
                 // 外面包一层更大的触摸阈值，手指轻抖不会误翻页。
                 // 分段只在 HyperOS 4 风格下可见；切回官方/经典时强制回到推荐，
                 // 否则会停在一个没有入口可以离开的空页面上。
-                MainTabPager(tabPagerState, homeFeed, session, settings, ui.dynamicRefreshTick,
+                MainTabPager(tabPagerState, homeFeed, shell.feeds.session, settings, ui.dynamicRefreshTick,
                     shell.chrome.mineList,
                     // 三种界面风格都保留首页的推荐/直播/番剧分段。
                     homeSection = ui.homeSection,
@@ -71,24 +72,31 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
                     onHomeSectionPositionChange = { ui.homeSectionPosition.floatValue = it },
                     dynamic = DynamicTabPagerBindings(
                         tab = ui.dynamicTab,
+                        clickTick = ui.dynamicTabClickTick,
                         onTabChange = { ui.dynamicTab = it },
                         onPositionChange = { ui.dynamicTabPosition.floatValue = it },
-                    ))
+                    ),
+                    onDynamicUpProgress = { ui.dynamicUpProgress.floatValue = it },
+                )
 
             }
 
-            ScrollTopButton(
-                settings,
-                bottomObstruction = if (ui.showSearch || shell.bottom.showBottomSearch) 0.dp else
-                TeakFloatingTabBarDefaults.CurrentHeight + when {
-                    wideNavigation -> MainWideNavigationEdgePadding
-                    settings.bottomBarRaise -> floatingBottomSpacing + TeakChromeDefaults.RaisedBottomBarExtra
-                    else -> floatingBottomSpacing
-                },
-            )
+            Box(Modifier.fillMaxSize().then(underlay)) {
+                ScrollTopButton(
+                    settings,
+                    bottomObstruction = if (ui.showSearch || shell.bottom.showBottomSearch) 0.dp else
+                    TeakFloatingTabBarDefaults.CurrentHeight + when {
+                        wideNavigation -> MainWideNavigationEdgePadding
+                        settings.bottomBarRaise -> floatingBottomSpacing + TeakChromeDefaults.RaisedBottomBarExtra
+                        else -> floatingBottomSpacing
+                    },
+                )
 
-            MainSearchLayer(settings, shell)
+                MainSearchLayer(settings, shell)
+            }
         }
+        // 点顶栏回顶：常开。画在顶栏之前（下面），搜索框 / 分段 / 图标照常优先拿到点击。
+        MainStatusBarScrollToTop(shell)
         // 两个顶栏都挂在采集层之外：底栏搜索的一镜到底会把内容整体上移并模糊，
         // 顶栏只跟着缩放和淡出，不应该再跟着上下位移一次，否则会双重运动。
         MainHomeChrome(settings, shell, pageFloat)
@@ -108,7 +116,29 @@ private fun MainScaffoldContent(settings: SettingsBindings, shell: MainShellStat
             }) { MainShellNavigation(settings, shell, dark) }
         }
         MainBottomSearchLayer(settings, shell)
-        // 换页时返回键回到"纯箭头"状态（pageKey / pageEnter 在上面声明）
-
     }
+}
+
+/**
+ * 点顶栏回顶：取当前可见页自己的滚动容器（搜索页用搜索列表的状态）。
+ * 只铺状态栏 + 顶栏高度，并且画在顶栏按钮之前，点击优先级不变。
+ */
+@Composable
+private fun MainStatusBarScrollToTop(shell: MainShellState) {
+    val ui = shell.ui
+    val page = shell.navigation.pager.currentPage
+    // 动态页进入 UP 页后，原分类顶栏已经让位，肩膀以下就是头像行：
+    // 回顶的点击区只能留在状态栏里，不然会把头像的点击吃掉。
+    val upPage = page == 1 && AppGraph.dynamicFeedStateFor(ui.dynamicTab).filterMid != null
+    com.aritxonly.teak.common.chrome.TeakStatusBarScrollToTop(
+        pageState = when {
+            ui.showSearch -> shell.chrome.search
+            page == 1 -> shell.chrome.dynamic
+            page == 2 -> shell.chrome.mine
+            ui.homeSection == 2 -> shell.chrome.popular
+            ui.homeSection == 3 -> shell.chrome.bangumi
+            else -> shell.chrome.home
+        },
+        belowStatusBar = if (upPage) 0.dp else TeakChromeDefaults.TopBarHeight,
+    )
 }

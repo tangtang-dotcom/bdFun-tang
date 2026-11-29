@@ -116,6 +116,7 @@ open class SettingsBindings internal constructor(
     override var boostDefaultSpeed: Float by projection.property("boostDefaultSpeedState", { controller.boostDefaultSpeed }, { controller.boostDefaultSpeed = it })
     override var showFullscreenTime: Boolean by projection.property("showFullscreenTimeState", { controller.showFullscreenTime }, { controller.showFullscreenTime = it })
     override var showFullscreenActions: Boolean by projection.property("showFullscreenActionsState", { controller.showFullscreenActions }, { controller.showFullscreenActions = it })
+    override var showCommentCount: Boolean by projection.property("showCommentCountState", { controller.showCommentCount }, { controller.showCommentCount = it })
     override var progressBarMode: Int by projection.property("progressBarModeState", { controller.progressBarMode }, { controller.progressBarMode = it })
     override var sponsorSkipMode: Int by projection.property("sponsorSkipModeState", { controller.sponsorSkipMode }, { controller.sponsorSkipMode = it })
     override var hotDanmakuEnabled: Boolean by projection.property("hotDanmakuState", { controller.hotDanmakuEnabled }, { controller.hotDanmakuEnabled = it })
@@ -136,6 +137,7 @@ open class SettingsBindings internal constructor(
     override fun markBlurSessionHealthy() { controller.markBlurSessionHealthy(); projection.refresh() }
     override fun addSearchHistory(keyword: String) { controller.addSearchHistory(keyword); projection.refresh() }
     override fun clearSearchHistory() { controller.clearSearchHistory(); projection.refresh() }
+    override fun removeSearchHistory(keywords: Collection<String>) { controller.removeSearchHistory(keywords); projection.refresh() }
     override fun searchHistory(scope: String): List<String> = controller.searchHistory(scope)
     override fun addSearchHistory(scope: String, keyword: String) { controller.addSearchHistory(scope, keyword); projection.refresh() }
     override fun clearSearchHistory(scope: String) { controller.clearSearchHistory(scope); projection.refresh() }
