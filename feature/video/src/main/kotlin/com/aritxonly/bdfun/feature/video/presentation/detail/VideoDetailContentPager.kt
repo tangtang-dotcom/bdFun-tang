@@ -96,15 +96,19 @@ private fun VideoScreenComments(
     if (d != null) {
         slots.comments(VideoCommentPane(
             detail = d, root = initialCommentRoot, target = initialCommentTarget,
-            // 竖屏：评论列表自己会补一次状态栏，这里按「tab 行底边 + 12dp」反算，
+            // 竖屏：评论列表自己会补一次状态栏，这里按「tab 行底边 + gap」反算，
             // 不再用固定 24+36：既贴合 tab，也不会在高状态栏机型上离得太远。
             // 横屏分栏：tab 行在详情栏顶部自带状态栏，只需要 52dp 行高。
             topInset = if (splitPanes) 52.dp else {
                 val tabRowBottom = playerBlockHeight + 52.dp
-                // 沉浸状态栏下评论区直接顶在 tab 下面，视觉上离得太近；
-                // 只给沉浸态多留 8dp，非沉浸保持原 12dp 间距不变。
-                val gap = if (presentation.immersiveStatusBar) 20.dp else 12.dp
-                (tabRowBottom + gap - statusBarTop - 4.dp).coerceAtLeast(0.dp)
+                // 修复遮挡后这里不再减 statusBarTop，间距按实际值生效：逐步收紧到沉浸 8dp、非沉浸 4dp。
+                val gap = if (presentation.immersiveStatusBar) 8.dp else 4.dp
+                // 注意：本层评论列表（CommentListView）里那层 statusBarsPadding() 在视频页
+                // 边到边上下文实际取到 0（状态栏 inset 被上层消费/隐藏），并不会把状态栏高度
+                // 补回来。旧代码在这里又减了 statusBarTop 做“反算”，等于净上移了一个状态栏高度，
+                // 把「共 N 条评论 / 按热度」整行顶进 52dp 的 Tab 栏底下被挡住。
+                // 因此这里不再减 statusBarTop：正确的首项顶部 = tab 行底边 + gap。
+                (tabRowBottom + gap - 4.dp).coerceAtLeast(0.dp)
             },
             trackBackProgress = pager.currentPage == 1,
             threadPlayerBottom = if (splitPanes) statusBarTop + 52.dp else playerBlockHeight,

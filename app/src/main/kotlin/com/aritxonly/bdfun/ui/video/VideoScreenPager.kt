@@ -51,7 +51,8 @@ private fun VideoScreenComments(pane: VideoCommentPane, scrollTop: Boolean) {
             layout = CommentScreenLayout(bare = true, flatList = true, topInset = pane.topInset,
                 trackBackProgress = pane.trackBackProgress, threadPlayerBottom = pane.threadPlayerBottom,
                 threadPaneWidth = pane.threadPaneWidth, playerFullscreen = pane.fullscreen,
-                scrollTop = scrollTop, compactHeaderSpacing = pane.compactHeaderSpacing),
+                scrollTop = scrollTop, compactHeaderSpacing = pane.compactHeaderSpacing,
+                absoluteTopInset = true),
         )
     }
 }

@@ -54,6 +54,12 @@ internal data class CommentListViewLayout(
     val compactHeaderSpacing: Boolean = false,
     /** 沉浸页：状态栏高度并入列表 contentPadding，内容可以滚到状态栏下面。 */
     val immersiveStatusBar: Boolean = false,
+    /**
+     * 顶部留白已经是相对容器顶端的绝对坐标（视频内嵌评论页 topInset 由播放器高度算出）。
+     * 此时不能再叠加系统的 statusBarsPadding——否则进入最近任务等会临时恢复状态栏，
+     * 列表被多推下一个状态栏高度，排序行和 Tab 栏间距就会"突然变大"。
+     */
+    val absoluteTopInset: Boolean = false,
 )
 internal class CommentListViewActions(
     val onSort: () -> Unit, val onLike: (CommentItem) -> Unit, val onDislike: (CommentItem) -> Unit,
@@ -88,7 +94,10 @@ internal fun CommentListView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (immersive) Modifier else Modifier.statusBarsPadding()),
+            .then(
+                if (!immersive && !layout.absoluteTopInset) Modifier.statusBarsPadding()
+                else Modifier
+            ),
     ) {
         CommentListTitle(bare, title, total)
 
