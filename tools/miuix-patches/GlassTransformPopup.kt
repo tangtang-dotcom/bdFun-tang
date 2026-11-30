@@ -592,12 +592,15 @@ internal fun Modifier.glassPopupAnchorValue(anchor: GlassPopupAnchor, trackBound
  * @param gap Gap between the control and the panel.
  * @param contentPadding Padding around the items.
  * @param onMeasured Called with the final panel size. Use its width as the submenu's minimum width.
+ * @param fadeShadowOnDismiss Fade the panel shadow with the returning custom anchor content.
  * @param content The items.
  */
 @Composable
 fun BoxScope.GlassTransformPopup(
     show: Boolean,
     onDismissRequest: () -> Unit,
+    /** 退场动画彻底结束（弹层已不再绘制）时回调；宿主据此才可卸载，避免截断回落弹簧。 */
+    onExitFinished: () -> Unit = {},
     anchor: GlassPopupAnchor,
     backdrop: Backdrop?,
     anchorContent: @Composable () -> Unit,
@@ -613,6 +616,7 @@ fun BoxScope.GlassTransformPopup(
     gap: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(vertical = GlassPopupDefaults.ContentPaddingVertical),
     onMeasured: ((Size) -> Unit)? = null,
+    fadeShadowOnDismiss: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val transition = updateTransition(show, label = "glassTransformPopup")
@@ -646,6 +650,14 @@ fun BoxScope.GlassTransformPopup(
     // 0.9.5 用 bounds 阈值判断 active 会在弹簧下穿到 0 之前就结束组合，
     // 锚点副本的收尾回弹被截掉；沿用旧版的 transition 生命周期，保留这段过冲。
     val active = show || transition.currentState || transition.isRunning
+    // 退场结束的唯一可靠信号是 active 由 true 落回 false（弹簧真正停住）。
+    // 外部宿主不能再按固定毫秒猜，否则慢弹簧会在最后一帧被拆掉。
+    val currentOnExitFinished by rememberUpdatedState(onExitFinished)
+    var wasActive by remember { mutableStateOf(false) }
+    LaunchedEffect(active) {
+        if (wasActive && !active) currentOnExitFinished()
+        wasActive = active
+    }
     val currentShow by rememberUpdatedState(show)
     val closeVelocity = remember { CloseVelocityTracker() }
     val travel = remember { TransformTravel() }
@@ -762,13 +774,24 @@ fun BoxScope.GlassTransformPopup(
     )
 
     val hostOrigin = remember { mutableStateOf(Offset.Zero) }
-    val shadowAlpha = remember(anchorSurface, visuals.alpha, materialProgress) {
+    // 自绘锚点带着自己的阴影回到顶栏，弹层阴影应先淡出，避免卸载时整层跳掉。
+    val dismissShadowAlpha = if (fadeShadowOnDismiss && anchorSurface == null && visuals.shadow != null) {
+        animateFloatAsState(
+            targetValue = if (show) 1f else 0f,
+            animationSpec = GlassMotion.transformIconMaterial(entering = show),
+            label = "glassTransformShadow",
+        )
+    } else {
+        null
+    }
+    val shadowAlpha = remember(anchorSurface, visuals.alpha, materialProgress, dismissShadowAlpha) {
         {
-            if (anchorSurface != null && anchorSurface.shadow == null) {
-                visuals.alpha * materialProgress.value
+            val fraction = if (anchorSurface != null && anchorSurface.shadow == null) {
+                materialProgress.value
             } else {
-                visuals.alpha
+                dismissShadowAlpha?.value ?: 1f
             }
+            visuals.alpha * fraction
         }
     }
 

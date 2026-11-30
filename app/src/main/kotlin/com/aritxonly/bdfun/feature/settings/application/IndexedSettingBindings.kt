@@ -22,8 +22,6 @@ private fun appearanceBindings(repository: SettingsRepository) = mapOf(
         { repository.appearance.blurEnabled = (it as SettingValue.Flag).value }),
     "vibration" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.vibrationEnabled) },
         { repository.appearance.vibrationEnabled = (it as SettingValue.Flag).value }),
-    "feed_refresh_rate" to IndexedSettingBinding({ SettingValue.Number(repository.appearance.feedRefreshRate) },
-        { repository.appearance.feedRefreshRate = (it as SettingValue.Number).value }),
     "animations_enabled" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.animationsEnabled) },
         { repository.appearance.animationsEnabled = (it as SettingValue.Flag).value }),
     "tab_click_refresh" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.tabClickRefresh) },
@@ -75,6 +73,10 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
         { repository.playback.progressBarMode = (it as SettingValue.Number).value }),
     "quality" to IndexedSettingBinding({ SettingValue.Number(repository.playback.qualityPreference) },
         { repository.playback.qualityPreference = (it as SettingValue.Number).value }),
+    "wifi_quality" to IndexedSettingBinding({ SettingValue.Number(repository.playback.wifiQualityPreference) },
+        { repository.playback.wifiQualityPreference = (it as SettingValue.Number).value }),
+    "cellular_quality" to IndexedSettingBinding({ SettingValue.Number(repository.playback.cellularQualityPreference) },
+        { repository.playback.cellularQualityPreference = (it as SettingValue.Number).value }),
     "adaptive_buffering" to IndexedSettingBinding({ SettingValue.Flag(repository.playback.adaptiveBuffering) },
         { repository.playback.adaptiveBuffering = (it as SettingValue.Flag).value }),
     "decoder_mode" to IndexedSettingBinding({ SettingValue.Number(repository.playback.decoderMode) },
@@ -101,6 +103,10 @@ private fun playbackBindings(repository: SettingsRepository) = mapOf(
         { repository.playback.dynamicAutoPlay = (it as SettingValue.Flag).value }),
     "dynamic_auto_play_quality" to IndexedSettingBinding({ SettingValue.Number(repository.playback.dynamicAutoPlayQuality) },
         { repository.playback.dynamicAutoPlayQuality = (it as SettingValue.Number).value }),
+    "home_large_auto_play" to IndexedSettingBinding({ SettingValue.Flag(repository.appearance.homeLargeAutoPlay) },
+        { repository.appearance.homeLargeAutoPlay = (it as SettingValue.Flag).value }),
+    "home_large_auto_play_quality" to IndexedSettingBinding({ SettingValue.Number(repository.appearance.homeLargeAutoPlayQuality) },
+        { repository.appearance.homeLargeAutoPlayQuality = (it as SettingValue.Number).value }),
 )
 
 private fun otherBindings(repository: SettingsRepository) = mapOf(

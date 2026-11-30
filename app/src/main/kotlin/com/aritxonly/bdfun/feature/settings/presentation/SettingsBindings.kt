@@ -20,7 +20,6 @@ open class SettingsBindings internal constructor(
     override val general: com.aritxonly.bdfun.core.domain.GeneralSettings get() = this
     val state get() = controller.state
     private val projection = SettingsPresentationStateHolder(scope, state) { TeakMotion.enabled = controller.animationsEnabled }
-    override var feedRefreshRate: Int by projection.property("feedRefreshRateState", { controller.feedRefreshRate }, { controller.feedRefreshRate = it })
     override var dynamicColor: Boolean by projection.property("dynamicColorState", { controller.dynamicColor }, { controller.dynamicColor = it })
     override var previewNoticeAcked: Boolean by projection.property("previewAckState", { controller.previewNoticeAcked }, { controller.previewNoticeAcked = it })
     override var refractionEnabled: Boolean by projection.property("refractionState", { controller.refractionEnabled }, { controller.refractionEnabled = it })
@@ -31,6 +30,8 @@ open class SettingsBindings internal constructor(
     override var predictiveBackEnabled: Boolean by projection.property("predictiveBackEnabledState", { controller.predictiveBackEnabled }, { controller.predictiveBackEnabled = it })
     override var danmakuEnabled: Boolean by projection.property("danmakuState", { controller.danmakuEnabled }, { controller.danmakuEnabled = it })
     override var qualityPreference: Int by projection.property("qualityState", { controller.qualityPreference }, { controller.qualityPreference = it })
+    override var wifiQualityPreference: Int by projection.property("wifiQualityState", { controller.wifiQualityPreference }, { controller.wifiQualityPreference = it })
+    override var cellularQualityPreference: Int by projection.property("cellularQualityState", { controller.cellularQualityPreference }, { controller.cellularQualityPreference = it })
     override var lowPower: Boolean by projection.property("lowPowerState", { controller.lowPower }, { controller.lowPower = it })
     override var darkMode: Int by projection.property("darkModeState", { controller.darkMode }, { controller.darkMode = it })
     override var colorStyle: Int by projection.property("colorStyleState", { controller.colorStyle }, { controller.colorStyle = it })
@@ -95,6 +96,9 @@ open class SettingsBindings internal constructor(
     override var dynamicAutoPlay: Boolean by projection.property("dynamicAutoPlayState", { controller.dynamicAutoPlay }, { controller.dynamicAutoPlay = it })
     override var dynamicAutoPlayMuted: Boolean by projection.property("dynamicAutoPlayMutedState", { controller.dynamicAutoPlayMuted }, { controller.dynamicAutoPlayMuted = it })
     override var dynamicAutoPlayQuality: Int by projection.property("dynamicAutoPlayQualityState", { controller.dynamicAutoPlayQuality }, { controller.dynamicAutoPlayQuality = it })
+    override var homeLargeAutoPlay: Boolean by projection.property("homeLargeAutoPlayState", { controller.homeLargeAutoPlay }, { controller.homeLargeAutoPlay = it })
+    override var homeLargeAutoPlayMuted: Boolean by projection.property("homeLargeAutoPlayMutedState", { controller.homeLargeAutoPlayMuted }, { controller.homeLargeAutoPlayMuted = it })
+    override var homeLargeAutoPlayQuality: Int by projection.property("homeLargeAutoPlayQualityState", { controller.homeLargeAutoPlayQuality }, { controller.homeLargeAutoPlayQuality = it })
     override var bluetoothLatencyEnabled: Boolean by projection.property("btLatencyEnabledState", { controller.bluetoothLatencyEnabled }, { controller.bluetoothLatencyEnabled = it })
     override var recommendWeb: Boolean by projection.property("recommendWebState", { controller.recommendWeb }, { controller.recommendWeb = it })
     override var showIpLocation: Boolean by projection.property("showIpLocationState", { controller.showIpLocation }, { controller.showIpLocation = it })
