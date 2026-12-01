@@ -55,6 +55,9 @@ internal data class CommentListViewLayout(
     /** 沉浸页：状态栏高度并入列表 contentPadding，内容可以滚到状态栏下面。 */
     val immersiveStatusBar: Boolean = false,
     val showCommentCount: Boolean = true,
+    /** 视频详情内嵌评论：忽略实时状态栏 inset（不进 statusBarsPadding、不读 WindowInsets.statusBars），
+     *  否则切最近任务时状态栏出现会让列表整体位移、间距变大。 */
+    val absoluteTopInset: Boolean = false,
 )
 internal class CommentListViewActions(
     val onSort: () -> Unit, val onLike: (CommentItem) -> Unit, val onDislike: (CommentItem) -> Unit,
@@ -88,14 +91,14 @@ internal fun CommentListView(
     val header = layout.header
     val immersive = layout.immersiveStatusBar
     val horizontalPadding = commentListHorizontalPadding(layout.flatList)
-    val statusInset = if (immersive) {
+    val statusInset = if (immersive && !layout.absoluteTopInset) {
         androidx.compose.foundation.layout.WindowInsets.statusBars
             .asPaddingValues().calculateTopPadding()
     } else 0.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (immersive) Modifier else Modifier.statusBarsPadding()),
+            .then(if (!immersive && !layout.absoluteTopInset) Modifier.statusBarsPadding() else Modifier),
     ) {
         CommentListTitle(bare, title, total)
 

@@ -21,6 +21,8 @@ internal data class CommentScreenLayout(
     val scrollTop: Boolean = false,
     /** 动态详情这类沉浸页：列表滚到状态栏后面，而不是被状态栏高度截断。 */
     val immersiveStatusBar: Boolean = false,
+    /** 视频详情内嵌评论：忽略实时状态栏 inset，避免切最近任务时列表位移（见 CommentListView）。 */
+    val absoluteTopInset: Boolean = false,
 )
 internal typealias CommentScreenHeader = LazyListScope.() -> Unit
 

@@ -103,14 +103,10 @@ private fun VideoScreenComments(
             // 横屏分栏：tab 行在详情栏顶部自带状态栏，只需要 52dp 行高。
             topInset = if (splitPanes) 52.dp else {
                 val tabRowBottom = playerBlockHeight + 52.dp
-                // 沉浸状态栏下评论区直接顶在 tab 下面，视觉上离得太近；
-                // 只给沉浸态多留 8dp，非沉浸保持原 12dp 间距不变。
-                val gap = if (presentation.immersiveStatusBar) 20.dp else 12.dp
-                // 列表自己会补一次状态栏：非沉浸时 Column 有 statusBarsPadding。
-                // 沉浸态状态栏被播放器窗口隐藏（insets 为 0），这段补位是 0；
-                // 不能再按 statusBarTop 反算，否则首行「按热度」会缩进 tab 里被盖住。
-                val listStatusInset = if (presentation.immersiveStatusBar) 0.dp else statusBarTop
-                (tabRowBottom + gap - listStatusInset - 4.dp).coerceAtLeast(0.dp)
+                // 内嵌评论用 absoluteTopInset，列表不再自己补状态栏，因此这里不再按 statusBarTop 反算；
+                // gap 收到 8/4dp 让「共 N 条评论 / 按热度」贴近 tab 栏，同时不被遮挡、切最近任务也不位移。
+                val gap = if (presentation.immersiveStatusBar) 8.dp else 4.dp
+                (tabRowBottom + gap - 4.dp).coerceAtLeast(0.dp)
             },
             trackBackProgress = pager.currentPage == 1,
             threadPlayerBottom = if (splitPanes) statusBarTop + 52.dp else playerBlockHeight,
