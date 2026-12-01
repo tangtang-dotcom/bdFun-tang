@@ -22,8 +22,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -47,6 +57,8 @@ internal fun CollapsibleDescription(
     onExpandableChange: () -> Unit,
     modifier: Modifier = Modifier,
     slots: VideoMetadataSlots,
+    /** 点按正文（非链接）时切换展开/收起。 */
+    onTapToggle: () -> Unit,
     /** 和简介共用同一条高度动画的尾部内容（视频标签）；为 null 时保持原简介行为。 */
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -98,6 +110,7 @@ internal fun CollapsibleDescription(
                 fullPx = fullPx,
                 hasMore = hasMore,
                 progress = progress,
+                onTapToggle = onTapToggle,
             )
         } else {
             // 正文和标签放进同一个裁剪容器：展开时整块高度一起长出来，
@@ -110,8 +123,97 @@ internal fun CollapsibleDescription(
                 hasMore = hasMore,
                 progress = progress,
                 trailing = trailing,
+                onTapToggle = onTapToggle,
             )
         }
+    }
+}
+
+/**
+ * 简介正文：可选中复制 + 可点链接跳转。
+ *
+ * - 用 [SelectionContainer] 包住 Text，长按可常规框选并复制任意片段；
+ * - 单指轻点：命中蓝色链接（LinkAnnotation）就放行给 Text 内建链接手势去打开浏览器，
+ *   没命中链接则切换展开/收起；长按（≥400ms）留给选择，不触发展开；
+ * - 手势只在 Final 阶段观察、且不消费链接命中的事件，避免像旧实现那样在 Initial 阶段
+ *   把蓝链点击一起吃掉（这正是之前链接点不开、正文也选不中的原因）。
+ */
+@Composable
+private fun DescriptionBodyText(
+    annotatedText: AnnotatedString,
+    style: TextStyle,
+    onTapToggle: () -> Unit,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    modifier: Modifier = Modifier,
+) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // 渲染用：去掉链接的点击注解、只保留颜色 SpanStyle，避免 Text 内建链接手势抢触摸；
+    // 轻点/长按统一由下面 pointerInput + SelectionContainer 处理（长按=选择复制，轻点链接=打开）。
+    val linkColor = MiuixTheme.colorScheme.primary
+    val visualText = remember(annotatedText) {
+        val linkRanges = annotatedText.getLinkAnnotations(0, annotatedText.length)
+        val spans = if (linkRanges.isEmpty()) {
+            annotatedText.spanStyles
+        } else {
+            annotatedText.spanStyles + linkRanges.map {
+                AnnotatedString.Range(SpanStyle(color = linkColor), it.start, it.end)
+            }
+        }
+        AnnotatedString(annotatedText.text, spans, annotatedText.paragraphStyles)
+    }
+    SelectionContainer {
+        Text(
+            text = visualText,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = { layout = it },
+            modifier = modifier.pointerInput(annotatedText) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    val start = down.position
+                    val startedAt = System.currentTimeMillis()
+                    var moved = false
+                    var released = false
+                    var upPos = start
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        upPos = change.position
+                        if ((change.position - start).getDistance() > viewConfiguration.touchSlop) {
+                            moved = true
+                        }
+                        if (!change.pressed) {
+                            released = true
+                            break
+                        }
+                    }
+                    if (!released || moved) return@awaitEachGesture
+                    // 长按（选择文字）不当作点按，交给 SelectionContainer。
+                    if (System.currentTimeMillis() - startedAt >= 400L) return@awaitEachGesture
+                    val offset = layout?.getOffsetForPosition(upPos)
+                    val link = if (offset != null && offset in 0 until annotatedText.length) {
+                        annotatedText.getLinkAnnotations(
+                            offset,
+                            (offset + 1).coerceAtMost(annotatedText.length),
+                        ).firstOrNull()?.item as? LinkAnnotation.Clickable
+                    } else {
+                        null
+                    }
+                    // 轻点链接 → 打开（外链浏览器 / 站内视频）；轻点空白 → 展开/收起。
+                    // 长按（选择复制）已在上面早退，交给 SelectionContainer，不会和点按冲突。
+                    if (link != null) {
+                        link.linkInteractionListener?.onClick(link)
+                    } else {
+                        onTapToggle()
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -125,37 +227,31 @@ private fun CollapsibleTextOnly(
     fullPx: Float,
     hasMore: Boolean,
     progress: Float,
+    onTapToggle: () -> Unit,
 ) {
     val density = LocalDensity.current
     val shownPx = twoLinePx + (fullPx - twoLinePx) * progress
+    // 折叠到底时用「两行 + 省略号」，且就是同一层可交互正文（可选字复制、可点链接）；
+    // 展开过程中换成整段并按高度裁剪，长文平滑长出来。
+    // 关键修复：不再额外叠一层“省略号 Text”。旧实现那层盖在正文上面，会抢走触摸，
+    // 导致收起状态既复制不了、蓝色链接也点不动（展开时没有这层遮挡，所以是好的）。
+    val collapsed = progress <= 0.001f
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(with(density) { shownPx.toDp() })
             .clipToBounds(),
     ) {
-        // 用无界高度测量正文：完整内容照常排版，超出外层高度的部分被裁掉，
-        // 所以收起时是“往上收”，不是文字先没了再缩框。
         if (showText) {
-            Text(
-                text = annotatedText,
+            DescriptionBodyText(
+                annotatedText = annotatedText,
                 style = style,
-                maxLines = Int.MAX_VALUE,
+                onTapToggle = onTapToggle,
+                maxLines = if (hasMore && collapsed) 2 else Int.MAX_VALUE,
+                overflow = if (hasMore && collapsed) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true),
-            )
-        }
-        // 折叠态在第二行末尾补省略号；展开过程中淡出。
-        if (hasMore) {
-            Text(
-                text = annotatedText,
-                style = style,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { alpha = 1f - progress },
             )
         }
     }
@@ -176,16 +272,20 @@ private fun CollapsibleDescriptionWithTrailing(
     hasMore: Boolean,
     progress: Float,
     trailing: @Composable () -> Unit,
+    onTapToggle: () -> Unit,
 ) {
     SubcomposeLayout(Modifier.fillMaxWidth().clipToBounds()) { constraints ->
         val width = constraints.maxWidth
+        val collapsed = progress <= 0.001f
         val content = subcompose("description_content") {
             Column(Modifier.fillMaxWidth()) {
                 if (showText) {
-                    Text(
-                        text = annotatedText,
+                    DescriptionBodyText(
+                        annotatedText = annotatedText,
                         style = style,
-                        maxLines = Int.MAX_VALUE,
+                        onTapToggle = onTapToggle,
+                        maxLines = if (hasMore && collapsed) 2 else Int.MAX_VALUE,
+                        overflow = if (hasMore && collapsed) TextOverflow.Ellipsis else TextOverflow.Clip,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -195,23 +295,9 @@ private fun CollapsibleDescriptionWithTrailing(
         val fullContentPx = content.height.toFloat()
         val shownPx = twoLinePx + (fullContentPx - twoLinePx) * progress
         val shownHeight = shownPx.roundToInt().coerceAtLeast(0)
-        // 折叠态第二行末尾的省略号仍然叠在正文上，不参与内容高度。
-        val ellipsis = if (hasMore) {
-            subcompose("description_ellipsis") {
-                Text(
-                    text = annotatedText,
-                    style = style,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = 1f - progress },
-                )
-            }.first().measure(Constraints(maxWidth = width))
-        } else null
+        // 省略号由正文自身在两行折叠时给出（同一层可交互），不再叠一层会抢触摸的 Text。
         layout(width, shownHeight) {
             content.place(0, 0)
-            ellipsis?.place(0, 0)
         }
     }
 }

@@ -111,50 +111,12 @@ internal fun VideoMetadataDescription(
     }
     if (descText != null || tagLabels.isNotEmpty()) {
         Spacer(Modifier.height(2.dp))
-        // 简介正文带 LinkAnnotation，普通点击会被 Text 内部链接处理先吃掉。
-        // 用 Initial 阶段的指针监听自己判定“点按/长按”，并在抬手时消费事件，
-        // 从根上保证左半部分文字也能展开；滑动超过阈值就完全放行给列表滚动。
+        // 简介正文带 LinkAnnotation，点击由正文组件内部处理：命中蓝链打开浏览器，
+        // 点空白处展开/收起，长按用 SelectionContainer 选中复制（见 DescriptionBodyText）。
+        // 不再在 Initial 阶段整段消费指针事件，避免把链接点击和文字选择一起吃掉。
         // Column 而不是 Box：标签必须排在简介正文下面，不能和正文叠在同一层。
         androidx.compose.foundation.layout.Column(
-            Modifier
-                .fillMaxWidth()
-                .pointerInput(descText, description.expandable) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial,
-                        )
-                        val start = down.position
-                        val downAt = System.currentTimeMillis()
-                        var moved = false
-                        var copied = false
-                        while (true) {
-                            val event = awaitPointerEvent(
-                                androidx.compose.ui.input.pointer.PointerEventPass.Initial,
-                            )
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (!moved && !copied) {
-                                    change.consume()
-                                    description.toggle()
-                                }
-                                break
-                            }
-                            if ((change.position - start).getDistance() > viewConfiguration.touchSlop) {
-                                moved = true
-                            }
-                            // 按住到 500ms 就复制，不再等抬手：折叠态只有两行高，
-                            // 等抬手期间很容易被文本自身的选择/链接手势打断。
-                            if (!moved && !copied && descText != null &&
-                                System.currentTimeMillis() - downAt >= 500L
-                            ) {
-                                copied = true
-                                change.consume()
-                                slots.copyDescription(descText)
-                            }
-                        }
-                    }
-                },
+            Modifier.fillMaxWidth(),
         ) {
             // 标签作为简介的尾部内容传进去，和正文共用同一条高度动画。
             // 收起时一起裁掉，展开时一起长出来，不会再单独 fade/撑开一次。
@@ -165,6 +127,7 @@ internal fun VideoMetadataDescription(
                 onExpandableChange = { description.expandable = true },
                 modifier = Modifier.fillMaxWidth().padding(start = 1.dp),
                 slots = slots,
+                onTapToggle = { description.toggle() },
                 trailing = if (tagLabels.isNotEmpty()) {
                     { VideoTagFlow(tagLabels) }
                 } else null,
